@@ -125,7 +125,9 @@ export function useAgent() {
               patch(aid, (m) => {
                 const s = data as StepEvent;
                 const i = m.steps.findIndex((x) => x.id === s.id);
-                const steps = i >= 0 ? m.steps.map((x, j) => (j === i ? { ...x, ...s } : x)) : [...m.steps, s];
+                const bump = s.status === "retry" ? 1 : 0;
+                const steps =
+                  i >= 0 ? m.steps.map((x, j) => (j === i ? { ...x, ...s, retries: (x.retries ?? 0) + bump } : x)) : [...m.steps, { ...s, retries: bump }];
                 return { ...m, steps };
               });
               break;

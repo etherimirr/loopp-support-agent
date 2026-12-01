@@ -49,11 +49,12 @@ SPOKEN_DOT = re.compile(r"\s+dot\s+", re.I)
 
 YES_RE = re.compile(r"^\s*(yes|yeah|yep|yup|sure|confirm(ed)?|go ahead|do it|please do|ok(ay)?|correct)\b", re.I)
 NO_RE = re.compile(r"^\s*(no|nope|nah|don'?t|do not|stop|never ?mind|cancel that|not now)\b", re.I)
-ACTION_VERB = re.compile(
-    r"\b(i want|i'd like|i would like|i need|please|can you|could you|go ahead|process|issue|request(ing)?|help me|"
-    r"get me|give me|refund me|apply|reset|cancel my|i lost|i've lost|i have lost|locked out)\b",
+EXPLICIT_REQUEST = re.compile(
+    r"\b(i want|i'd like|i would like|i need|please|can you|could you|would you|go ahead|help me|get me|give me|"
+    r"refund me|i lost|i've lost|i have lost|locked out|do it)\b",
     re.I,
 )
+IMPERATIVE = re.compile(r"^\W*(actually,?\s*|wait,?\s*|ok(ay)?,?\s*|also,?\s*)*(cancel|refund|reset|apply|issue|process|credit|disable)\b", re.I)
 QUESTION_FORM = re.compile(r"^\s*(what|how|when|where|which|why|is|are|does|do|can i|can we|will|policy)\b", re.I)
 
 
@@ -102,11 +103,15 @@ def route_rules(text: str, awaiting_confirmation: bool = False, awaiting_identit
             return Route("confirm_no")
     if re.search(r"\b(human|real person|live agent|representative|talk to (an? )?(agent|person|someone))\b", t):
         return Route("human_handoff", email, pin)
-    wants_action = bool(ACTION_VERB.search(t)) and not (QUESTION_FORM.search(t) and "policy" in t)
-    is_question = bool(QUESTION_FORM.search(t)) and not re.search(r"\b(my|me|i)\b", t)
+    # "What happens to my data if I cancel?" is a question; "cancel my plan" and
+    # "can you reset my 2FA" are requests. Questions only become actions with an explicit ask.
+    is_question = bool(QUESTION_FORM.search(t))
+    wants_action = bool(EXPLICIT_REQUEST.search(t)) or bool(IMPERATIVE.search(t)) or (
+        not is_question and bool(re.search(r"\b(cancel|refund|reset|credit)\w*\b.*\b(my|me)\b|\bmy\b.*\b(cancel|refund|reset)", t))
+    )
 
     def act(intent: str, topic: str) -> Route:
-        return Route(intent if (wants_action and not is_question) else "policy_question", email, pin, topic)
+        return Route(intent if wants_action else "policy_question", email, pin, topic)
 
     if re.search(r"\b(2fa|two[- ]factor|authenticator|mfa)\b", t) and re.search(r"\b(reset|lost|locked|new phone|remove|disable)\b", t):
         return act("reset_2fa", "lost 2FA device reset")
@@ -274,12 +279,13 @@ class MockLLM:
 class AnthropicLLM:
     provider = "anthropic"
 
-    def __init__(self):
+    def __init__(self, **client_kwargs):
         import anthropic
 
         self._anthropic = anthropic
-        # We run our own retry loop so every retry is visible in the UI and traces.
-        self.client = anthropic.AsyncAnthropic(max_retries=0, timeout=config.settings.llm_total_timeout_s)
+        # Credentials come from the environment (ANTHROPIC_API_KEY). We run our own retry
+        # loop so every retry is visible in the UI and traces, hence max_retries=0.
+        self.client = anthropic.AsyncAnthropic(max_retries=0, timeout=config.settings.llm_total_timeout_s, **client_kwargs)
         self.model = config.settings.llm_model
         self.last_usage: tuple[int, int] = (0, 0)
         self.last_stop: str = ""

@@ -20,6 +20,7 @@ import asyncio
 import json
 import logging
 import random
+import re
 import time
 import uuid
 from typing import Any, Callable
@@ -51,6 +52,9 @@ The reply will be spoken aloud: use at most 3 short sentences, no lists, no symb
 ACTION_ADDENDUM = """
 This turn ran internal tools. <facts> holds verified account data, the eligibility decision and the action result.
 Write the reply from those facts. Repeat reference numbers and amounts exactly. Do not promise anything not in the facts."""
+
+# Short messages that lean on the previous question ("what about annual plans?", "does that apply to Pro?").
+FOLLOWUP = re.compile(r"^\W*(what about|how about|and|also|what if|same for|why)\b|\b(it|that|this|those|they|them)\b", re.I)
 
 TICKET_SLA = {"free": "on the community forum within 2 business days", "pro": "by email within 24 hours", "enterprise": "within 1 hour by phone or email"}
 
@@ -121,8 +125,6 @@ class Turn:
 
     async def say(self, text: str) -> None:
         """Stream a fixed (non-LLM) message so canned replies look like the rest."""
-        import re
-
         for piece in re.findall(r"\S+\s*", text):
             self.token(piece)
             await asyncio.sleep(config.settings.mock_token_delay_s / 2)
@@ -544,7 +546,7 @@ class Turn:
     async def policy_flow(self, route: Route) -> None:
         store = get_store()
         query = route.topic if route.source == "llm" and route.topic else self.message
-        if route.source == "rules" and len(self.message.split()) < 6:
+        if route.source == "rules" and len(self.message.split()) < 8 and FOLLOWUP.search(self.message):
             prev = [m["content"] for m in self.s.messages[:-1] if m["role"] == "user"]
             if prev:
                 query = prev[-1] + " " + self.message  # cheap follow-up resolution

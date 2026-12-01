@@ -160,3 +160,12 @@ async def test_cancellation_mid_stream_saves_partial(session_id, monkeypatch):
     s = get_sessions().get(session_id)
     assert s.messages[-1]["role"] == "assistant" and s.messages[-1]["interrupted"] is True
     assert not any(e == "done" for e, _ in events)
+
+
+async def test_followup_question_uses_previous_context(session_id, rec):
+    await turn(session_id, "Can I get a refund on a Pro monthly plan?", rec)
+    await turn(session_id, "What about annual plans?", rec)
+    assert "30 days" in rec.text
+    # an unrelated short question must not be glued to the previous one
+    await turn(session_id, "What happens if my payment fails?", rec)
+    assert not rec.of("escalation") and "3, 5, and 7 days" in rec.text

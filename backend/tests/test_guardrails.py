@@ -37,3 +37,24 @@ def test_verify_rejects_invalid_or_missing_citations():
 def test_verify_rejects_unsupported_claims():
     v = verify_answer("Enterprise customers receive lifetime platinum upgrades and free hardware shipping worldwide [refund-policy#2].", SOURCES)
     assert not v.passed and v.unsupported_sentences
+
+
+def test_rule_router_separates_questions_from_requests():
+    from app.llm import route_rules
+
+    cases = {
+        "What happens to my data if I cancel my plan?": "policy_question",
+        "Can I get a refund on my Pro monthly plan?": "policy_question",
+        "How do I reset 2FA?": "policy_question",
+        "I want a refund for my last invoice": "refund_request",
+        "Refund my last invoice please": "refund_request",
+        "Actually, wait, cancel my plan.": "cancel_plan",
+        "Please cancel my subscription": "cancel_plan",
+        "Can you reset my 2FA? I lost my phone": "reset_2fa",
+        "We had an outage, please apply the SLA credit": "apply_credit",
+        "What plan am I on?": "account_status",
+        "I'd like to talk to a human": "human_handoff",
+        "ava at example dot com, pin 4 8 2 1": "provide_identity",
+    }
+    for text, intent in cases.items():
+        assert route_rules(text).intent == intent, text

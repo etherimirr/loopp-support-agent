@@ -11,6 +11,7 @@ export interface StepEvent {
   detail?: string;
   latency_ms?: number;
   attempt?: number;
+  retries?: number;
   args?: Record<string, unknown>;
   result?: unknown;
 }
