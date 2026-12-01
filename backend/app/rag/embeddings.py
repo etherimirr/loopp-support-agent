@@ -79,11 +79,13 @@ class FastEmbedder:
     default_threshold = 0.62
 
     def __init__(self, model: str):
+        import os
+
         from fastembed import TextEmbedding
 
         self.model_name = model
         self.name = f"fastembed:{model}"
-        self._m = TextEmbedding(model)
+        self._m = TextEmbedding(model, cache_dir=os.getenv("FASTEMBED_CACHE_PATH") or None)
         self.dim = len(next(iter(self._m.embed(["probe"]))))
 
     def embed(self, texts: list[str]) -> list[list[float]]:

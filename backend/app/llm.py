@@ -194,33 +194,53 @@ class Fatal(Exception):
 
 
 def _sentences(text: str) -> list[str]:
-    return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip() and not s.strip().startswith("(cont.)")]
+    out: list[str] = []
+    for para in re.split(r"\n\s*\n", text):
+        para = para.strip()
+        if not para or para.startswith("(cont.)"):
+            continue
+        if "\n- " in para:  # keep a list together with the sentence that introduces it
+            head, *items = para.split("\n- ")
+            out.append(head.rstrip(":") + ": " + "; ".join(i.strip().rstrip(".") for i in items) + ".")
+        else:
+            out.extend(s.strip() for s in re.split(r"(?<=[.!?])\s+", para) if s.strip())
+    return out
 
 
 def extractive_answer(query: str, hits: list[tuple[str, str, str]], mode: str) -> str:
-    """hits: (chunk_id, section, text). Picks the sentences that best overlap the query."""
+    """hits: (chunk_id, section, text), best first. Greedy max-coverage sentence selection:
+    each pick must add query terms not yet covered, so multi-part questions
+    ("what happens to my data and how do I export it") get one sentence per part."""
     qw = _content_words(query)
     cands = []
     for rank, (cid, section, text) in enumerate(hits[:3]):
-        sw = _content_words(section)
-        for i, s in enumerate(_sentences(text)):
-            w = _content_words(s)
-            score = len(w & qw) + 0.5 * len(sw & qw) + (1.0 if rank == 0 else 0.0) - 0.3 * rank
-            cands.append((score, rank, i, s, cid))
+        sec_w = _content_words(section)
+        for i, sent in enumerate(_sentences(text)):
+            cands.append({"rank": rank, "i": i, "s": sent, "cid": cid, "w": (_content_words(sent) | sec_w) & qw})
     if not cands:
         return ""
     n = 2 if mode == "voice" else 3
-    ranked = sorted(cands, key=lambda c: -c[0])
-    floor = max(1.5, 0.6 * ranked[0][0])
-    best = [c for c in ranked[:n] if c[0] >= floor] or ranked[:1]
-    best.sort(key=lambda c: (c[1], c[2]))
-    out, last_cid = [], None
-    for _, _, _, s, cid in best:
-        if last_cid and cid != last_cid:
-            out[-1] += f" [{last_cid}]"
-        out.append(s)
-        last_cid = cid
-    out[-1] += f" [{last_cid}]"
+    covered: set[str] = set()
+    picked: list[dict] = []
+    for _ in range(n):
+        def gain(c):
+            return len(c["w"] - covered) + (0.75 if c["rank"] == 0 else 0) - 0.25 * c["rank"] - 0.05 * c["i"]
+        pool = [c for c in cands if c not in picked]
+        if not pool:
+            break
+        best = max(pool, key=gain)
+        if picked and not (best["w"] - covered):
+            break
+        picked.append(best)
+        covered |= best["w"]
+    picked.sort(key=lambda c: (c["rank"], c["i"]))
+    out, last = [], None
+    for c in picked:
+        if last and c["cid"] != last:
+            out[-1] += f" [{last}]"
+        out.append(c["s"])
+        last = c["cid"]
+    out[-1] += f" [{last}]"
     return "Here is what our policy says: " + " ".join(out)
 
 

@@ -77,8 +77,16 @@ def _content_words(text: str) -> set[str]:
     for w in WORD.findall(text.lower()):
         if w in STOP or len(w) < 3 and not w.isdigit():
             continue
-        out.add(w[:-1] if len(w) > 4 and w.endswith("s") else w)
+        out.add(_stem(w))
     return out
+
+
+def _stem(w: str) -> str:
+    """Tiny suffix stripper so 'cancelled'/'cancel', 'refunds'/'refund' match."""
+    for suf in ("lled", "ing", "ed", "es", "s"):
+        if len(w) > len(suf) + 3 and w.endswith(suf):
+            return w[: -len(suf)] + ("l" if suf == "lled" else "")
+    return w
 
 
 def split_sentences(text: str) -> list[str]:

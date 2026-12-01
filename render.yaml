@@ -1,0 +1,24 @@
+# Render Blueprint: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: nimbus-support-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: starter            # bge-small + Qdrant in-memory needs ~400MB; on free (512MB) set EMBEDDINGS=hash
+    healthCheckPath: /api/health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false          # set in the Render dashboard; leave empty to run in offline mode
+      - key: LLM_PROVIDER
+        value: auto
+      - key: LLM_MODEL
+        value: claude-sonnet-5-5
+      - key: CORS_ORIGINS
+        value: http://localhost:3000   # add your Vercel URL, comma separated (*.vercel.app is already allowed)
+      - key: EMBEDDINGS
+        value: auto
+      - key: QDRANT_URL
+        sync: false          # optional: Qdrant Cloud cluster URL
+      - key: QDRANT_API_KEY
+        sync: false
