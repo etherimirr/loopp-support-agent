@@ -25,7 +25,7 @@ app = FastAPI(title="Nimbus Support Agent", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in config.settings.cors_origins.split(",") if o.strip()],
-    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_origin_regex=r"https://(.*\.vercel\.app|nimbus-support-frontend\.onrender\.com)",
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["Retry-After"],
