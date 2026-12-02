@@ -5,7 +5,7 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    plan: starter            # bge-small + Qdrant in-memory needs ~400MB; on free (512MB) set EMBEDDINGS=hash
+    plan: free               # free tier: 512MB, uses hash embeddings
     healthCheckPath: /api/health
     envVars:
       - key: ANTHROPIC_API_KEY
@@ -17,7 +17,7 @@ services:
       - key: CORS_ORIGINS
         value: http://localhost:3000   # add your Vercel URL, comma separated (*.vercel.app is already allowed)
       - key: EMBEDDINGS
-        value: auto
+        value: hash
       - key: QDRANT_URL
         sync: false          # optional: Qdrant Cloud cluster URL
       - key: QDRANT_API_KEY
