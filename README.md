@@ -2,7 +2,7 @@
 
 A fullstack customer support agent for a fictional SaaS company, Nimbus Cloud. It handles streaming chat and live voice in one conversation, answers from a policy knowledge base with citations, escalates when it is not confident, and runs a multi-step tool chain (verify identity, look up tier, check contract, pull tier docs, execute an action) while streaming every step to the UI. A collapsible observability drawer shows the prompt, retrieved chunks with scores, tool calls, latency, tokens and cost for every turn.
 
-- Live demo: `<add Vercel URL>`
+- Live demo: https://nimbus-support-frontend.onrender.com (backend: https://nimbus-support-backend.onrender.com/api/health). Hosted on Render's free plan in offline mode (no API key), so the first request after idle can take about a minute to wake up.
 - Loom walkthrough: `<add Loom URL>`
 
 The whole thing runs with zero API keys. Without `ANTHROPIC_API_KEY` the backend switches to a deterministic offline model, so the demo, the tests and every failure path work on a fresh laptop. With a key it uses Claude (`claude-sonnet-5-5` by default) for routing and answer writing.
